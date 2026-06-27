@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Is Base Dead?</title>
+
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+
+<!-- OG / Social -->
+<meta name="description" content="Is Base chain alive or dead? Live status checker.">
+<meta property="og:title" content="Is Base Dead?">
+<meta property="og:description" content="Live Base chain status. Up or down?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://isbasedead.com">
+<meta property="og:image" content="https://isbasedead.com/og-image">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #0a0a0a;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    transition: background 0.6s ease;
+  }
+
+  /* Shared */
+  .logo {
+    filter: drop-shadow(0 0 30px rgba(0, 82, 255, 0.3));
+    animation: bob 4s ease-in-out infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-18px); }
+  }
+  .emoji { font-size: 4rem; line-height: 1; }
+  .text {
+    font-size: 2.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .text-up { color: #22c55e; }
+  .text-down { color: #ef4444; }
+
+  /* LOADING layout */
+  .layout-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 1.2rem;
+    position: relative;
+    z-index: 1;
+  }
+  .layout-loading .logo {
+    width: 80px;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .layout-loading .status {
+    font-size: 0.9rem;
+    color: #666;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 0.65; }
+  }
+
+  /* UP layout */
+  .layout-up {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 1.2rem;
+    position: relative;
+    z-index: 1;
+  }
+  .layout-up .logo { width: 160px; }
+
+  /* DOWN layout */
+  .layout-down {
+    display: none;
+    flex-direction: column;
+    height: 100%;
+    position: relative;
+    z-index: 1;
+  }
+  .layout-down .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+  }
+  .layout-down .bottom-logo {
+    padding: 2rem 0 2.5rem;
+    display: flex;
+    justify-content: center;
+  }
+  .layout-down .logo {
+    width: 80px;
+    opacity: 0.35;
+  }
+
+  /* Confetti */
+  .fx-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .confetti {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 4px;
+    border-radius: 1px;
+    will-change: transform, opacity;
+    animation: confetti-pop 1.4s forwards;
+    opacity: 0;
+  }
+  @keyframes confetti-pop {
+    0% {
+      transform: translate(-50%, -50%) rotate(0deg) scale(1);
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+    40% {
+      transform: translate(calc(-50% + var(--ax)), calc(-50% + var(--ay))) rotate(var(--r)) scale(1);
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+    }
+    100% {
+      transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--r) + 720deg)) scale(1);
+      opacity: 0;
+    }
+  }
+
+  /* Tears */
+  .tear {
+    position: absolute;
+    width: 6px; height: 10px;
+    background: radial-gradient(ellipse at center, rgba(0, 120, 255, 0.9), rgba(0, 82, 255, 0.4));
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    animation: tear-fall 1.4s ease-in forwards;
+    opacity: 0;
+  }
+  @keyframes tear-fall {
+    0% { transform: translateY(-20px) scale(1.1); opacity: 0.9; }
+    30% { opacity: 0.7; }
+    100% { transform: translateY(100vh) scale(0.4); opacity: 0; }
+  }
+
+  /* Tip / QR */
+  .tip {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: #555;
+    opacity: 0.4;
+    cursor: pointer;
+    z-index: 10;
+    transition: opacity 0.2s;
+    user-select: none;
+  }
+  .tip:hover {
+    opacity: 0.9;
+  }
+  .tip-label {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.65rem;
+  }
+  .tip-address {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: 0.02em;
+  }
+  .qr-popup {
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%) scale(0.96);
+    background: #141414;
+    padding: 0.75rem;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .tip:hover .qr-popup,
+  .qr-popup.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) scale(1);
+  }
+  .qr-code-wrap {
+    background: #fff;
+    padding: 0.5rem;
+    border-radius: 6px;
+  }
+  .qr-popup img {
+    display: block;
+    width: 128px;
+    height: 128px;
+  }
+  .qr-hint {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 0.6rem;
+    color: #888;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* Social links */
+  .social-links {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    z-index: 10;
+  }
+  .social-links a {
+    display: flex;
+    color: #555;
+    opacity: 0.5;
+    transition: opacity 0.2s, color 0.2s;
+  }
+  .social-links a:hover {
+    color: #fff;
+    opacity: 1;
+  }
+  .social-links svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="social-links">
+  <a href="https://github.com/jorphex/isbasedead" target="_blank" rel="noopener" aria-label="GitHub">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+  </a>
+  <a href="https://x.com/JxyHelper" target="_blank" rel="noopener" aria-label="X">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+  </a>
+</div>
+
+<!-- LOADING state -->
+<div class="layout-loading" id="layoutLoading">
+  <img class="logo" src="Base_square_blue.png" alt="Base">
+  <span class="status">checking</span>
+</div>
+
+<!-- UP state -->
+<div class="layout-up" id="layoutUp">
+  <img class="logo" src="Base_square_blue.png" alt="Base">
+  <span class="emoji">🥳</span>
+  <span class="text text-up">no</span>
+</div>
+
+<!-- DOWN state -->
+<div class="layout-down" id="layoutDown">
+  <div class="main">
+    <span class="emoji">😔</span>
+    <span class="text text-down">yes</span>
+  </div>
+  <div class="bottom-logo">
+    <img class="logo" src="Base_square_blue.png" alt="Base">
+  </div>
+</div>
+
+<div class="fx-container" id="fx"></div>
+
+<div class="tip" id="tip">
+  <span class="tip-label">tip</span>
+  <span class="tip-address" id="tipAddress">0x…</span>
+  <div class="qr-popup" id="qrPopup">
+    <div class="qr-code-wrap"><div id="qrCode"></div></div>
+    <span class="qr-hint">click to copy</span>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+  const RPC_URLS = [
+    'https://mainnet.base.org',
+    'https://base.drpc.org',
+    'https://base-rpc.publicnode.com'
+  ];
+
+  const POLL_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
+  const STALE_THRESHOLD = 2; // 2 consecutive stale checks = 30 min
+
+  let lastTimestamp = 0;
+  let staleCount = 0;
+  let isDown = false;
+  let isFirstCheck = true;
+
+  async function fetchLatestBlock() {
+    for (const url of RPC_URLS) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'eth_getBlockByNumber',
+            params: ['latest', false]
+          }),
+          signal: AbortSignal.timeout(8000)
+        });
+        const data = await res.json();
+        if (data.result && data.result.timestamp) {
+          return parseInt('0x' + data.result.timestamp);
+        }
+      } catch (e) {
+        // try next RPC
+      }
+    }
+    return null;
+  }
+
+  function showUp(force = false) {
+    if (isDown || force) {
+      isDown = false;
+      staleCount = 0;
+      document.getElementById('layoutLoading').style.display = 'none';
+      document.getElementById('layoutUp').style.display = 'flex';
+      document.getElementById('layoutDown').style.display = 'none';
+      document.title = 'Is Base Dead? — No';
+      spawnConfetti();
+    }
+  }
+
+  function showDown(force = false) {
+    if (!isDown || force) {
+      isDown = true;
+      document.getElementById('layoutLoading').style.display = 'none';
+      document.getElementById('layoutUp').style.display = 'none';
+      document.getElementById('layoutDown').style.display = 'flex';
+      document.title = 'Is Base Dead? — Yes';
+      spawnTears();
+    }
+  }
+
+  function spawnConfetti() {
+    const colors = ['#0052ff', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f472b6'];
+    const container = document.getElementById('fx');
+    container.innerHTML = '';
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < 60; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti';
+      el.style.left = cx + 'px';
+      el.style.top = cy + 'px';
+      el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+
+      // Upward fan: angle between -180deg and 0deg
+      const angle = -Math.PI + Math.random() * Math.PI;
+      const power = 120 + Math.random() * 220;
+      const gravity = 220 + Math.random() * 260;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      el.style.setProperty('--ax', (cos * power) + 'px');
+      el.style.setProperty('--ay', (sin * power) + 'px');
+      el.style.setProperty('--dx', (cos * power) + 'px');
+      el.style.setProperty('--dy', (sin * power + gravity) + 'px');
+      el.style.setProperty('--r',  (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 360) + 'deg');
+
+      el.style.animationDelay = Math.random() * 0.12 + 's';
+      el.style.animationDuration = (1.2 + Math.random() * 0.6) + 's';
+      fragment.appendChild(el);
+    }
+    container.appendChild(fragment);
+    setTimeout(() => { container.innerHTML = ''; }, 2400);
+  }
+
+  function spawnTears() {
+    const container = document.getElementById('fx');
+    container.innerHTML = '';
+    for (let i = 0; i < 35; i++) {
+      const el = document.createElement('div');
+      el.className = 'tear';
+      el.style.left = (10 + Math.random() * 80) + '%';
+      el.style.top = '-15px';
+      el.style.animationDelay = Math.random() * 0.5 + 's';
+      el.style.animationDuration = (1.0 + Math.random() * 0.6) + 's';
+      el.style.width = (4 + Math.random() * 4) + 'px';
+      el.style.height = (7 + Math.random() * 5) + 'px';
+      container.appendChild(el);
+    }
+    setTimeout(() => { container.innerHTML = ''; }, 2200);
+  }
+
+  async function check() {
+    const ts = await fetchLatestBlock();
+    if (ts === null) {
+      // All RPCs failed — could be Base down or network issue
+      // Be conservative: only mark down after threshold
+      staleCount++;
+      if (staleCount >= STALE_THRESHOLD) showDown(isFirstCheck);
+      isFirstCheck = false;
+      return;
+    }
+
+    if (ts > lastTimestamp) {
+      // New block, chain is alive
+      lastTimestamp = ts;
+      showUp(isFirstCheck);
+    } else if (ts === lastTimestamp && lastTimestamp > 0) {
+      // Same block, possibly stale
+      staleCount++;
+      if (staleCount >= STALE_THRESHOLD) showDown(isFirstCheck);
+    } else {
+      // First check (lastTimestamp === 0)
+      lastTimestamp = ts;
+      showUp(isFirstCheck);
+    }
+    isFirstCheck = false;
+  }
+
+  // Initial check
+  check();
+
+  // Poll every 15 minutes
+  setInterval(check, POLL_INTERVAL_MS);
+
+  // Tip QR
+  const TIP_ADDRESS = '0x6ac7F5A89E2eC6c30Aa687F9f2117bA1E31D0D97';
+  function initTip() {
+    const tip = document.getElementById('tip');
+    const popup = document.getElementById('qrPopup');
+    const addressEl = document.getElementById('tipAddress');
+    addressEl.textContent = TIP_ADDRESS.slice(0, 6) + '…' + TIP_ADDRESS.slice(-4);
+
+    const qr = qrcode(0, 'L');
+    qr.addData(TIP_ADDRESS);
+    qr.make();
+    document.getElementById('qrCode').innerHTML = qr.createImgTag(4);
+
+    tip.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(TIP_ADDRESS);
+        const original = addressEl.textContent;
+        addressEl.textContent = 'copied! thanks!';
+        setTimeout(() => addressEl.textContent = original, 1200);
+      } catch (err) {
+        // ignore
+      }
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        popup.classList.toggle('visible');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!tip.contains(e.target)) {
+        popup.classList.remove('visible');
+      }
+    });
+  }
+  initTip();
+</script>
+</body>
+</html>
