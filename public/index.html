@@ -46,6 +46,13 @@
   }
   .text-up { color: #22c55e; }
   .text-down { color: #ef4444; }
+  .block-info {
+    font-size: 0.75rem;
+    color: #666;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: 0.02em;
+    text-align: center;
+  }
 
   /* LOADING layout */
   .layout-loading {
@@ -282,6 +289,7 @@
   <img class="logo" src="Base_square_blue.png" alt="Base">
   <span class="emoji">🥳</span>
   <span class="text text-up">no</span>
+  <div class="block-info" id="blockInfoUp"></div>
 </div>
 
 <!-- DOWN state -->
@@ -289,6 +297,7 @@
   <div class="main">
     <span class="emoji">😔</span>
     <span class="text text-down">yes</span>
+    <div class="block-info" id="blockInfoDown"></div>
   </div>
   <div class="bottom-logo">
     <img class="logo" src="Base_square_blue.png" alt="Base">
@@ -318,6 +327,7 @@
   const STALE_THRESHOLD = 2; // 2 consecutive stale checks = 30 min
 
   let lastTimestamp = 0;
+  let lastBlockNumber = 0;
   let staleCount = 0;
   let isDown = false;
   let isFirstCheck = true;
@@ -337,8 +347,11 @@
           signal: AbortSignal.timeout(8000)
         });
         const data = await res.json();
-        if (data.result && data.result.timestamp) {
-          return parseInt('0x' + data.result.timestamp);
+        if (data.result && data.result.timestamp && data.result.number) {
+          return {
+            number: parseInt(data.result.number, 16),
+            timestamp: parseInt(data.result.timestamp, 16)
+          };
         }
       } catch (e) {
         // try next RPC
@@ -368,6 +381,12 @@
       document.title = 'Is Base Dead? — Yes';
       spawnTears();
     }
+  }
+
+  function updateBlockInfo(number, timestamp) {
+    const text = `block ${number.toLocaleString()} · ${new Date(timestamp * 1000).toISOString().replace('T', ' ').slice(0, 19)} UTC`;
+    document.getElementById('blockInfoUp').textContent = text;
+    document.getElementById('blockInfoDown').textContent = text;
   }
 
   function spawnConfetti() {
@@ -423,8 +442,8 @@
   }
 
   async function check() {
-    const ts = await fetchLatestBlock();
-    if (ts === null) {
+    const block = await fetchLatestBlock();
+    if (block === null) {
       // All RPCs failed — could be Base down or network issue
       // Be conservative: only mark down after threshold
       staleCount++;
@@ -433,9 +452,13 @@
       return;
     }
 
+    const ts = block.timestamp;
+    updateBlockInfo(block.number, ts);
+
     if (ts > lastTimestamp) {
       // New block, chain is alive
       lastTimestamp = ts;
+      lastBlockNumber = block.number;
       showUp(isFirstCheck);
     } else if (ts === lastTimestamp && lastTimestamp > 0) {
       // Same block, possibly stale
@@ -444,6 +467,7 @@
     } else {
       // First check (lastTimestamp === 0)
       lastTimestamp = ts;
+      lastBlockNumber = block.number;
       showUp(isFirstCheck);
     }
     isFirstCheck = false;
